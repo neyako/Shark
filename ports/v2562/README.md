@@ -41,29 +41,28 @@ the run survives the replay.
 
 All seven manager choices are offered on this chain. The plant extracts the
 selected manager's own `android16-6.12_kernelsu.ko` and bakes the symbol table
-into it, so the userspace `ksud` and the running module always belong to the
-same manager. The bundled KernelSU-Next LKM is only a fallback when extraction
-fails or the manager's module needs a symbol the table does not carry; the log
-prints `manager LKM unusable ... using bundled image` when that happens.
-`ALLOWLIST_PERSIST=ok` is KernelSU-Next's `ksud profile set` probe; managers
-without that subcommand (KernelSU v3.3.1 says `unrecognized subcommand`) report
+into it, so the userspace `ksud` and the running module belong to the same
+manager whenever the table carries every symbol that module needs. The bundled
+KernelSU-Next LKM is the fallback; the log prints `manager LKM unusable ...
+using bundled image` when that happens. `ALLOWLIST_PERSIST=ok` is
+KernelSU-Next's `ksud profile set` probe; managers without that subcommand
+(KernelSU v3.3.1 says `unrecognized subcommand`) report
 `ALLOWLIST_PERSIST=skipped`, and the grant store is written from the manager's
 Superuser screen instead.
 
-SukiSU Ultra's uapi-2 LKM crowns its manager from `track_throne()` while the
-module init still runs as the late-load caller; under Enforcing SELinux that
-`filp_open` of `/data/system/packages.list` fails with `EACCES`, so the manager
-shows "Not installed" until a package install re-runs the scan from the
-installer's context. The runner reinstalls the manager itself once the module
-is live (`CROWN_RC=0` in the log) for that manager only. KernelSU, Next and
-BakaSU crown during the load.
+The shipped table is the 228-entry set. Loading SukiSU Ultra's or BakaSU's own
+module needs 19 further symbols (`close_fd`, `bitmap_zalloc`,
+`kthread_create_on_node`, ...) that are not in it, so those two fall back to
+the bundled Next image and their own `ksud` does not match the live module.
+KernelSU, KernelSU-Next, FinaSU, YukiSU and SukiSU Nova patch with
+`MISSING=0` and run their own module.
 
 Origin device and image:
 
 - vivo X300 Ultra (V2562, SM8750), bootloader locked, SELinux Enforcing
 - OriginOS 16.0.7.10 W30 and 17.1.6.41 W30 (same kernel image)
 - Kernel `6.12.58-android16-6-g09eda8c8505a-ab15950084-4k`
-- Managers verified 2026-11-30, own LKM each: KernelSU-Next v3.4.2
+- Managers verified 2026-11-30 with their own LKM: KernelSU-Next v3.4.2
   (`com.rifsxd.ksunext`), KernelSU v3.3.1 (`me.weishu.kernelsu`), SukiSU Ultra
   v4.2.0 (`com.sukisu.ultra`), BakaSU/ReSukiSU v4.2.0-rc1
   (`com.resukisu.resukisu`)
@@ -145,7 +144,7 @@ KPROBE_TABLE            0xffffffc08279fb68   MODULE_NOTIFY_LIST 0xffffffc0825d77
 MODULE_NOTIFY_HEAD_OFF  0x40                 SELINUX_BLOB_OFF   0x18
 ```
 
-The 247-entry symbol table (`exploit/payload/v2562_syms.txt`) is the kallsyms
+The 228-entry symbol table (`exploit/payload/v2562_syms.txt`) is the kallsyms
 extract used by the PoC; the plant adds the runtime slide. Addresses come from
 the `fw-20261104` image (`ksyms-fw.txt`), which matches this kernel exactly
 (every entry is byte-identical to that image's kallsyms).
@@ -158,15 +157,13 @@ vivo kernel, so the module loader cannot resolve them. `exploit/src/ko_patch.inc
 (the x300p-cn `ko_patch` transform, compiled into the runner) turns every
 `SHN_UNDEF` symbol into `SHN_ABS = link_addr + slide`, rewrites the `track_throne`
 `init_cred` reference (`ADRP`+`LDR` -> `ADRP`+`ADD`), NOPs the `setenforce` call,
-and sets the vermagic to the running release. The table grew for the managers'
-own modules: KernelSU v3.3.1 needs the LSM helpers `security_release_secctx`
-and `security_secid_to_secctx`; SukiSU Ultra adds `close_fd`,
-`__cpu_possible_mask`, `__per_cpu_offset`, `full_name_hash`, `init_uts_ns`,
-`param_ops_charp`, `__sw_hweight64` and `vzalloc_noprof`; BakaSU adds
-`__bitmap_andnot`, `bitmap_free`, `bitmap_zalloc`, `do_syslog`,
-`kthread_create_on_node`, `mnt_drop_write`/`mnt_want_write`, `strncpy` and
-`wake_up_process`. All of them patch with `MISSING=0`, so each manager loads
-its own `android16-6.12_kernelsu.ko`.
+and sets the vermagic to the running release. KernelSU v3.3.1 needs the LSM helpers
+`security_release_secctx` and `security_secid_to_secctx`; both are in the
+table, and KernelSU, KernelSU-Next, FinaSU, YukiSU and SukiSU Nova patch with
+`MISSING=0`. SukiSU Ultra and BakaSU need 19 more (`close_fd`,
+`__cpu_possible_mask`, `bitmap_zalloc`, `do_syslog`,
+`kthread_create_on_node`, ...) that are not shipped, so they fall back to the
+bundled image.
 
 Source order:
 
