@@ -71,7 +71,16 @@ Origin device and image:
 
 The plant itself is flaky on this image (roughly half the cold boots): it can
 panic during the timer reclaim or the vendor scanner can cold-reboot the phone
-seconds after root is delivered. A cold reboot clears it; retry.
+seconds after root is delivered. A cold reboot clears it; retry. The flakiness
+is not load- or uptime-dependent: a cold boot and a 2-3 minute idle boot fail
+the same way, and the same plant build that lands once can miss on the next
+boot (`plant1 burst miss ... after 4000ms`).
+
+When the plant gives up it parks without reaping (reaping a poisoned task
+panics the kernel). `park_forever` now prints `PARKED=1` before it sleeps, and
+the runner abandons the run on that line, so a failed run reports in seconds
+instead of sitting on the app's 180 s waiter. The parked process still has to
+stay until the next cold reboot.
 
 ## Process lifetime
 
