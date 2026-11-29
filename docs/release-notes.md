@@ -65,9 +65,12 @@ one of the versions below **exactly**; anything else is rejected.
   `ksud late-load`, so the app wipes the vendor hook table and the module
   COMING notifier, then loads the LKM directly. Ported from the working
   `vivoTimer` timer17 PoC. All seven managers are selectable; the chain extracts
-  the selected manager's own LKM, so install that manager before rooting. The
-  plant fails on roughly half of cold boots and needs a retry after a reboot;
-  replaying the boot stages can also restart the UI once. See
+  the selected manager's own LKM, so install that manager before rooting.
+  End-to-end verified with KernelSU v3.3.1, KernelSU Next v3.4.2, SukiSU Ultra
+  v4.2.0 and BakaSU/ReSukiSU v4.2.0-rc1, each on its own `android16-6.12`
+  module; SukiSU Ultra gets one manager reinstall after load so its LKM can
+  crown it. The plant fails on roughly half of cold boots and needs a retry
+  after a reboot; replaying the boot stages can also restart the UI once. See
   `ports/v2562/README.md`.
 
 ### 6.6.118 (Android 15)
