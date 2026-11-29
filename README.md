@@ -123,8 +123,9 @@ installed manager APK, so **install the manager you intend to use first**.
   needed; it uses `uname -r` to automatically match a supported chain: 6.18.21 /
   6.12.69 / 6.12.38 / 6.12.58 / 6.6.118. The vivo X300 Ultra 6.12.58 build is
   an experimental separate chain (`v2562`) because the vendor blocks
-  `ksud late-load`; it loads the LKM directly after wiping the vendor gates. Tap **One-click root** to complete privilege escalation, `ksud late-load`, module installation,
-  and manager launch. Temporary root disappears after a reboot; just run it again on
+  `ksud late-load`; it loads the selected manager's LKM directly after wiping
+  the vendor gates. Tap **One-click root** to complete privilege escalation,
+  `ksud late-load`, module installation, and manager launch. Temporary root disappears after a reboot; just run it again on
   the next boot.
 - **Wireless ADB pairing, no PC**: Pair over Android's Wireless debugging and run
   the root flow on the loopback ADB connection. With the optional accessibility
@@ -143,7 +144,8 @@ installed manager APK, so **install the manager you intend to use first**.
 - **Seven manager choices**: Pick KernelSU, KernelSU Next, BakaSU, SukiSU Ultra, SukiSU Nova, YukiSU, or
   FinaSU directly from the Root manager dropdown. The app is not tied to a single
   manager; the manager APK must be installed separately, and normal mode uses the
-  `ksud` and LKM from that APK.
+  `ksud` and LKM from that APK. This includes the experimental vivo X300 Ultra
+  chain.
 - **Manager hot-switch**: Supported on 6.18 and 6.12 (not on the vivo X300 Ultra chain). On the first clean boot,
   select `Dynamic Switching` to load the universal KSU LKM (initially KernelSU);
   afterward, choose the target manager under “Manager hot-switch” in Extras.

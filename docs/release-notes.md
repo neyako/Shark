@@ -64,8 +64,10 @@ one of the versions below **exactly**; anything else is rejected.
 - vivo X300 Ultra (V2562), 6.12.58 — separate `v2562` chain: the vendor blocks
   `ksud late-load`, so the app wipes the vendor hook table and the module
   COMING notifier, then loads the LKM directly. Ported from the working
-  `vivoTimer` timer17 PoC. The plant fails or cold-reboots on roughly half of
-  cold boots, and replaying the boot stages restarts the UI once; see
+  `vivoTimer` timer17 PoC. All seven managers are selectable; the chain extracts
+  the selected manager's own LKM, so install that manager before rooting. The
+  plant fails on roughly half of cold boots and needs a retry after a reboot;
+  replaying the boot stages can also restart the UI once. See
   `ports/v2562/README.md`.
 
 ### 6.6.118 (Android 15)

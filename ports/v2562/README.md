@@ -15,7 +15,7 @@ itself:
 
 ```
 PROFILE_V2562=6.12.58-android16-6-g09eda8c8505a-ab15950084-4k
-[stage] manager LKM patch rc=0 missing=0    (manager extract, 228/228 symbols)
+[stage] manager LKM patch rc=0 missing=0    (manager extract, symbols complete)
 ALLOWLIST_PATH=1
 [+] LKM staged /data/local/tmp/ksu-p.ko slide=0x1190e00000
 PLANT_OK: caps ready (enforce=Enforcing, gate wipe + direct finit running)
@@ -39,12 +39,24 @@ driving the run. Root, the persisted grants and the modules are already in
 place at that point; the manager is started by the retrying launch only when
 the run survives the replay.
 
+All seven manager choices are offered on this chain. The plant extracts the
+selected manager's own `android16-6.12_kernelsu.ko` and bakes the symbol table
+into it, so the userspace `ksud` and the running module always belong to the
+same manager. The bundled KernelSU-Next LKM is only a fallback when extraction
+fails or the manager's module needs a symbol the table does not carry; the log
+prints `manager LKM unusable ... using bundled image` when that happens.
+`ALLOWLIST_PERSIST=ok` is KernelSU-Next's `ksud profile set` probe; managers
+without that subcommand (KernelSU v3.3.1 says `unrecognized subcommand`) report
+`ALLOWLIST_PERSIST=skipped`, and the grant store is written from the manager's
+Superuser screen instead.
+
 Origin device and image:
 
 - vivo X300 Ultra (V2562, SM8750), bootloader locked, SELinux Enforcing
 - OriginOS 16.0.7.10 W30 and 17.1.6.41 W30 (same kernel image)
 - Kernel `6.12.58-android16-6-g09eda8c8505a-ab15950084-4k`
-- Manager: KernelSU-Next v3.4.2 (`com.rifsxd.ksunext`)
+- Managers: KernelSU-Next v3.4.2 (`com.rifsxd.ksunext`) and KernelSU v3.3.1
+  (`me.weishu.kernelsu`, its own LKM, verified 2026-11-30)
 - PoC: `timer17` v108 upstream, locally v109 (wait-loop idle fix)
 
 The plant itself is flaky on this image (roughly half the cold boots): it can
@@ -114,8 +126,9 @@ KPROBE_TABLE            0xffffffc08279fb68   MODULE_NOTIFY_LIST 0xffffffc0825d77
 MODULE_NOTIFY_HEAD_OFF  0x40                 SELINUX_BLOB_OFF   0x18
 ```
 
-The 228-entry symbol table (`exploit/payload/v2562_syms.txt`) is the kallsyms
-extract used by the PoC; the plant adds the runtime slide.
+The 230-entry symbol table (`exploit/payload/v2562_syms.txt`) is the kallsyms
+extract used by the PoC; the plant adds the runtime slide. Addresses come from
+the `fw-20261104` image (`ksyms-fw.txt`), which matches this kernel exactly.
 
 ## LKM handling
 
@@ -125,7 +138,10 @@ vivo kernel, so the module loader cannot resolve them. `exploit/src/ko_patch.inc
 (the x300p-cn `ko_patch` transform, compiled into the runner) turns every
 `SHN_UNDEF` symbol into `SHN_ABS = link_addr + slide`, rewrites the `track_throne`
 `init_cred` reference (`ADRP`+`LDR` -> `ADRP`+`ADD`), NOPs the `setenforce` call,
-and sets the vermagic to the running release.
+and sets the vermagic to the running release. KernelSU v3.3.1's LKM also
+references the LSM helpers `security_release_secctx` and
+`security_secid_to_secctx`; both are in the table now, so that manager's own
+module patches cleanly instead of falling back to the bundled one.
 
 Source order:
 
@@ -181,8 +197,8 @@ CARGO_TARGET_DIR=target/v2562 cargo build --release --target aarch64-linux-andro
     --no-default-features --features v2562
 ```
 
-The result is 1,005,840 bytes, sha256
-`e3603e3539a190938169631c46bb7826649c7e50b527a07c460364f628a2127c`, identical
+The result is 1,006,928 bytes, sha256
+`e70a3686c4f62fbea49fa2d5fb4ee3d147b8e029f3d45171eb68ad76f5a366a2`, identical
 across two clean builds on that toolchain (the committed file).
 `.github/workflows/runner-build.yml` builds `k61258` and `v2562` with the same
 Rust and NDK versions, verifies the LKM checksum and reproduces this hash byte
@@ -193,8 +209,13 @@ are the untouched binaries from `main`.
 
 - New feature `v2562` in `exploit/rust-kplant` -> `libv2562.so`.
 - `PROFILE_BY_RELEASE` maps the exact release to `ExploitKind.V2562`.
-- The runner passes `__plant fast manager=<pkg>`; `fast` stops the PoC's
-  soft-reboot watcher, since Shark's Extras toggle owns that.
+- The runner always passes `__plant fast manager=<pkg>`; `fast` stops the
+  PoC's own soft-reboot watcher so the plant never reboots on its own.
+- **Soft reboot after rooting** is the app's decision. For this chain the app
+  runs `su -c 'exec /data/local/tmp/ksud soft-reboot'` after the chosen delay,
+  because `setprop ctl.restart zygote` kills the framework on this ROM (three
+  attempts on 2026-11-04). Firing it immediately after root can still land in
+  the vendor's cold-reboot window, so a delay is the safer choice.
 - `PYB110_KSUD` is mirrored to `/data/local/tmp/ksud` and `ksud-mgr` (the child
   and grandchild re-exec with a fixed env and cannot inherit it).
 - `wait_module` accepts `kernelsu` and `kernelsv` and waits up to 300 s.

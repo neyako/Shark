@@ -498,13 +498,6 @@ class MainActivity : ComponentActivity() {
         manager = runCatching { ManagerKind.valueOf(savedManager ?: "") }.getOrDefault(ManagerKind.KERNELSU)
         kernelVersion = runCatching { android.system.Os.uname().release }.getOrDefault(getString(R.string.unknown))
         exploit = PROFILE_BY_RELEASE[kernelVersion] ?: ExploitKind.UNSUPPORTED
-        // The vivo chain's bundled fallback LKM is KernelSU-Next and the port
-        // is only verified with its manager, so this chain ignores a manager
-        // saved on another kernel instead of pairing a foreign manager with
-        // the loaded module.
-        if (exploit == ExploitKind.V2562) {
-            manager = ManagerKind.NEXT
-        }
         if (manager == ManagerKind.DYNAMIC && !supportsUniversal()) {
             manager = ManagerKind.KERNELSU
         }
@@ -2857,18 +2850,26 @@ class MainActivity : ComponentActivity() {
                 }
                 if (softReboot && rc == 0 && active) {
                     val delayMin = softRebootDelayMin
+                    // On the vivo chain `ctl.restart zygote` kills the
+                    // framework (three attempts, 2026-11-04); KernelSU's
+                    // soft-reboot replays the init stages instead.
+                    val command = if (exploit == ExploitKind.V2562) {
+                        "exec /data/local/tmp/ksud soft-reboot"
+                    } else {
+                        "setprop ctl.restart zygote"
+                    }
 
                     softRebootJob?.cancel()
                     softRebootJob = lifecycleScope.launch(Dispatchers.IO) {
                         if (delayMin > 0) {
-                            addLog("Jailbreak complete; restarting zygote in ${softRebootDelayLabel(this@MainActivity, delayMin)}")
+                            addLog("Jailbreak complete; soft reboot in ${softRebootDelayLabel(this@MainActivity, delayMin)}")
                             delay(delayMin * 60_000L)
                         } else {
-                            addLog("Jailbreak complete; restarting zygote")
+                            addLog("Jailbreak complete; soft rebooting")
                         }
                         val rebootRc = runCatching {
                             PrivService.newProcess(
-                                arrayOf("su", "-c", "setprop ctl.restart zygote"),
+                                arrayOf("su", "-c", command),
                                 shizukuEnv(), "/"
                             ).waitFor()
                         }.getOrDefault(-1)
@@ -3003,10 +3004,6 @@ class MainActivity : ComponentActivity() {
 
     private fun managerChoices(): List<ManagerKind> =
         when {
-            // Only KernelSU-Next is verified with the vivo chain's bundled
-            // fallback LKM; offering the others would pair a manager with a
-            // kernel module nobody tested.
-            exploit == ExploitKind.V2562 -> listOf(ManagerKind.NEXT)
             supportsUniversal() -> ManagerKind.entries
             else -> ManagerKind.entries.filter { it != ManagerKind.DYNAMIC }
         }
